@@ -28,11 +28,17 @@ jobs:
         run: make appstore
 
       - name: Sign app package with Nextcloud occ
-        if: ${{ secrets.APP_PRIVATE_KEY != '' && secrets.APP_CERTIFICATE != '' }}
+        env:
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APP_CERTIFICATE: ${{ secrets.APP_CERTIFICATE }}
         run: |
+          if [ -z "${APP_PRIVATE_KEY:-}" ] || [ -z "${APP_CERTIFICATE:-}" ]; then
+            echo "Skipping signing: APP_PRIVATE_KEY or APP_CERTIFICATE secret is not set."
+            exit 0
+          fi
           mkdir -p ~/.nextcloud/certificates build/signed
-          printf '%s\n' "${{ secrets.APP_PRIVATE_KEY }}" > ~/.nextcloud/certificates/foldercast.key
-          printf '%s\n' "${{ secrets.APP_CERTIFICATE }}" > ~/.nextcloud/certificates/foldercast.crt
+          printf '%s\n' "$APP_PRIVATE_KEY" > ~/.nextcloud/certificates/foldercast.key
+          printf '%s\n' "$APP_CERTIFICATE" > ~/.nextcloud/certificates/foldercast.crt
           chmod 600 ~/.nextcloud/certificates/foldercast.key
           tar -xzf build/artifacts/appstore/foldercast-*.tar.gz -C build/signed
           docker run --rm \
@@ -56,12 +62,19 @@ jobs:
           generate_release_notes: true
 
       - name: Publish to Nextcloud App Store
-        if: ${{ secrets.APPSTORE_TOKEN != '' && secrets.APP_PRIVATE_KEY != '' && secrets.APP_CERTIFICATE != '' }}
+        env:
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APP_CERTIFICATE: ${{ secrets.APP_CERTIFICATE }}
         run: |
+          if [ -z "${APPSTORE_TOKEN:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ] || [ -z "${APP_CERTIFICATE:-}" ]; then
+            echo "Skipping App Store upload: APPSTORE_TOKEN, APP_PRIVATE_KEY or APP_CERTIFICATE secret is not set."
+            exit 0
+          fi
           TARBALL_NAME=$(basename build/artifacts/appstore/foldercast-*.tar.gz)
           DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/${TARBALL_NAME}"
           SIGNATURE=$(cat build/artifacts/appstore/release.sig)
           curl --fail-with-body -X POST https://apps.nextcloud.com/api/v1/apps/releases \
-            -H "Authorization: Token ${{ secrets.APPSTORE_TOKEN }}" \
+            -H "Authorization: Token ${APPSTORE_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "{\"download\":\"${DOWNLOAD_URL}\",\"signature\":\"${SIGNATURE}\"}"

@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - reconcile-from-origin
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   info-xml:
@@ -32,12 +35,21 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: fileinfo, iconv, mbstring, xml
           tools: composer:v2
-      - name: Install dependencies
+      - name: Install dependencies (PHPUnit only on non-8.3)
+        if: matrix.php != '8.3'
+        run: |
+          composer install --no-interaction --prefer-dist --no-scripts
+          composer bin phpunit install --no-interaction
+      - name: Install all dependencies (PHP 8.3)
+        if: matrix.php == '8.3'
         run: composer install --no-interaction --prefer-dist
       - name: Lint PHP
         run: composer lint
       - name: Run PHPUnit
         run: composer test:unit
+      - name: Check coding standard
+        if: matrix.php == '8.3'
+        run: composer cs:check
       - name: Run Psalm
         if: matrix.php == '8.3'
         run: composer psalm
@@ -77,7 +89,11 @@ jobs:
         run: |
           TARBALL=$(ls build/artifacts/appstore/foldercast-*.tar.gz)
           echo "Checking $TARBALL"
-          ! tar -tzf "$TARBALL" | grep -E '(tests/|vendor-bin/|helperapps/|AGENT_TASKS\.md|\.map$)'
+          if tar -tzf "$TARBALL" | grep -E '(tests/|vendor-bin/|vendor/bamarni/|helperapps/|AGENT_TASKS\.md|iconPod\.png|\.map$)'; then
+            echo "ERROR: Forbidden files found in tarball"
+            exit 1
+          fi
           tar -tzf "$TARBALL" | grep -q 'foldercast/appinfo/info.xml'
           tar -tzf "$TARBALL" | grep -q 'foldercast/js/foldercast-main.mjs'
           tar -tzf "$TARBALL" | grep -q 'foldercast/js/foldercast-files.mjs'
+          tar -tzf "$TARBALL" | grep -q 'foldercast/css/foldercast-style.css'
