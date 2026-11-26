@@ -8,12 +8,14 @@ use OCP\AppFramework\Db\Entity;
 
 class Feed extends Entity implements \JsonSerializable
 {
-
+    /** @var int|null */
     protected $folderId;
+    /** @var string|null */
     protected $userId;
+    /** @var string|null */
     protected $token;
+    /** @var string|null */
     protected $configuration;
-    protected $metadataOverride;
 
     public function __construct()
     {
@@ -21,7 +23,6 @@ class Feed extends Entity implements \JsonSerializable
         $this->addType('userId', 'string');
         $this->addType('token', 'string');
         $this->addType('configuration', 'string');
-        $this->addType('metadataOverride', 'string');
     }
 
     public function setFolderId(int $folderId): void
@@ -68,17 +69,9 @@ class Feed extends Entity implements \JsonSerializable
         return $this->configuration;
     }
 
-    public function setMetadataOverride(?string $metadataOverride): void
-    {
-        $this->metadataOverride = $metadataOverride;
-        $this->markFieldUpdated('metadataOverride');
-    }
-
-    public function getMetadataOverride(): ?string
-    {
-        return $this->metadataOverride;
-    }
-
+    /**
+     * @return array<string, mixed>
+     */
     public function jsonSerialize(): array
     {
         return [
@@ -87,7 +80,6 @@ class Feed extends Entity implements \JsonSerializable
             'userId' => $this->userId,
             'token' => $this->token,
             'configuration' => $this->configuration,
-            'metadataOverride' => $this->metadataOverride
         ];
     }
 }

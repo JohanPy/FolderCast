@@ -37,7 +37,6 @@ class MetadataService
             'duration' => 0,
             'filesize' => $file->getSize(),
             'mime_type' => $file->getMimeType(),
-            'cover' => null,
             'has_cover' => false,
         ];
 
@@ -185,16 +184,24 @@ class MetadataService
             }
 
             if ($localPath === null) {
+                $maxRemoteAnalyzeBytes = 256 * 1024 * 1024;
+                if ($file->getSize() > $maxRemoteAnalyzeBytes) {
+                    $this->logger->warning('FolderCast: skipping remote metadata copy for oversized file ' . $file->getName());
+                    return [];
+                }
+
+                $source = $file->fopen('rb');
+                if ($source === false) {
+                    return [];
+                }
+
                 // Fallback: Copy to unique temp file
                 $createdTempFile = true;
-                $tempFile = sys_get_temp_dir() . '/foldercast_' . $file->getId() . '_' . uniqid() . '.tmp';
-                $source = null;
-                $dest = null;
+                $tempFile = sys_get_temp_dir() . '/foldercast_' . $file->getId() . '_' . uniqid('', true) . '.tmp';
+                $dest = fopen($tempFile, 'wb');
                 try {
-                    $source = $file->fopen('rb');
-                    $dest = fopen($tempFile, 'wb');
-                    if ($source !== false && $dest !== false) {
-                        stream_copy_to_stream($source, $dest);
+                    if ($dest === false || stream_copy_to_stream($source, $dest) === false) {
+                        return [];
                     }
                 } finally {
                     if (is_resource($source)) {

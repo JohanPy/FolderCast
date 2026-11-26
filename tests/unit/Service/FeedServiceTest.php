@@ -8,6 +8,7 @@ use OCA\FolderCast\Db\Feed;
 use OCA\FolderCast\Db\FeedMapper;
 use OCA\FolderCast\Service\FeedService;
 use OCA\FolderCast\Service\MetadataService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -92,8 +93,12 @@ class FeedServiceTest extends TestCase
 
         $userFolder = $this->createMock(Folder::class);
         $userFolder->method('getById')->willReturnCallback(function (int $id) use ($feedFolder, $secretFile) {
-            if ($id === 10) return [$feedFolder];
-            if ($id === 99) return [$secretFile];
+            if ($id === 10) {
+                return [$feedFolder];
+            }
+            if ($id === 99) {
+                return [$secretFile];
+            }
             return [];
         });
 
@@ -122,8 +127,12 @@ class FeedServiceTest extends TestCase
 
         $userFolder = $this->createMock(Folder::class);
         $userFolder->method('getById')->willReturnCallback(function (int $id) use ($feedFolder, $pdfFile) {
-            if ($id === 10) return [$feedFolder];
-            if ($id === 101) return [$pdfFile];
+            if ($id === 10) {
+                return [$feedFolder];
+            }
+            if ($id === 101) {
+                return [$pdfFile];
+            }
             return [];
         });
 
@@ -152,8 +161,12 @@ class FeedServiceTest extends TestCase
 
         $userFolder = $this->createMock(Folder::class);
         $userFolder->method('getById')->willReturnCallback(function (int $id) use ($feedFolder, $subFile) {
-            if ($id === 10) return [$feedFolder];
-            if ($id === 102) return [$subFile];
+            if ($id === 10) {
+                return [$feedFolder];
+            }
+            if ($id === 102) {
+                return [$subFile];
+            }
             return [];
         });
 
@@ -324,5 +337,50 @@ class FeedServiceTest extends TestCase
 
         $deletedCount = $this->service->cleanupOldEpisodes($feed);
         $this->assertSame(1, $deletedCount);
+    }
+
+    public function testGetFeedThrowsDoesNotExistExceptionWhenFolderMissing(): void
+    {
+        $feed = new Feed();
+        $feed->setId(1);
+        $feed->setToken('missing-folder-tok');
+        $feed->setUserId('testuser');
+        $feed->setFolderId(999);
+
+        $this->mapper->method('findByToken')->with('missing-folder-tok')->willReturn($feed);
+
+        $userFolder = $this->createMock(Folder::class);
+        $userFolder->method('getById')->with(999)->willReturn([]);
+        $this->rootFolder->method('getUserFolder')->with('testuser')->willReturn($userFolder);
+
+        $this->expectException(DoesNotExistException::class);
+        $this->service->getFeed('missing-folder-tok');
+    }
+
+    public function testGenerateXmlDefaultsLanguageToEnAndHonorsConfigLanguage(): void
+    {
+        $feed = new Feed();
+        $feed->setId(1);
+        $feed->setToken('tok');
+        $feed->setUserId('testuser');
+        $feed->setFolderId(10);
+        $feed->setConfiguration('{}');
+
+        $folder = $this->createMock(Folder::class);
+        $folder->method('getName')->willReturn('Podcast');
+        $folder->method('getPath')->willReturn('/testuser/files/Podcast');
+        $folder->method('nodeExists')->willReturn(false);
+        $folder->method('getDirectoryListing')->willReturn([]);
+
+        $xmlDefault = $this->service->generateXml($feed, $folder);
+        $parsedDefault = simplexml_load_string($xmlDefault);
+        $this->assertInstanceOf(\SimpleXMLElement::class, $parsedDefault);
+        $this->assertSame('en', (string) $parsedDefault->channel->language);
+
+        $feed->setConfiguration(json_encode(['language' => 'de']));
+        $xmlDe = $this->service->generateXml($feed, $folder);
+        $parsedDe = simplexml_load_string($xmlDe);
+        $this->assertInstanceOf(\SimpleXMLElement::class, $parsedDe);
+        $this->assertSame('de', (string) $parsedDe->channel->language);
     }
 }

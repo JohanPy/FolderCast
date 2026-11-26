@@ -1,6 +1,6 @@
 {
-	"name": "nextcloud/foldercast",
-	"description": "FolderCast is a lightweight Nextcloud application designed to generate podcast RSS feeds directly from your file directories. It parses ID3 tags, handles recursive scanning, and provides a simple way to listen to your personal audio.\n\nKey Features:\n\n    📂 Folder-to-Feed mapping\n\n    🏷️ Automatic metadata extraction (ID3)\n\n    ⚡ Native Nextcloud integration (no external scripts)",
+	"name": "johanpy/foldercast",
+	"description": "Turn your Nextcloud folders into podcast RSS feeds with ID3 metadata extraction and HTTP byte-range streaming.",
 	"license": "AGPL-3.0-or-later",
 	"authors": [
 		{
@@ -30,13 +30,18 @@
 		"rector": "rector && composer cs:fix"
 	},
 	"require": {
-		"bamarni/composer-bin-plugin": "^1.8",
 		"php": "^8.1",
 		"james-heinrich/getid3": "^1.9"
 	},
 	"require-dev": {
-		"nextcloud/ocp": "dev-stable30",
-		"roave/security-advisories": "dev-latest"
+		"bamarni/composer-bin-plugin": "^1.8",
+		"nextcloud/ocp": "dev-stable30"
+	},
+	"extra": {
+		"bamarni-bin": {
+			"bin-links": true,
+			"forward-command": false
+		}
 	},
 	"config": {
 		"allow-plugins": {

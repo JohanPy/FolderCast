@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace OCA\FolderCast\Db;
 
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\IDBConnection;
-use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
  * @template-extends QBMapper<Feed>
@@ -72,6 +72,9 @@ class FeedMapper extends QBMapper
         return $entities[0] ?? null;
     }
 
+    /**
+     * @return Feed[]
+     */
     public function findByUserId(string $userId): array
     {
         $qb = $this->db->getQueryBuilder();

@@ -6,6 +6,7 @@ namespace OCA\FolderCast\Service;
 
 use OCA\FolderCast\Db\Feed;
 use OCA\FolderCast\Db\FeedMapper;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -17,11 +18,11 @@ use Psr\Log\LoggerInterface;
 class FeedService
 {
     public const AUDIO_VIDEO_EXTENSIONS = [
-        'mp3', 'm4a', 'm4b', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'mp4', 'm4v'
+        'mp3', 'm4a', 'm4b', 'aac', 'ogg', 'oga', 'opus', 'flac', 'wav', 'mp4', 'm4v',
     ];
 
     public const COVER_FILE_NAMES = [
-        'cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp'
+        'cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp',
     ];
 
     public const MIME_MAP = [
@@ -109,10 +110,9 @@ class FeedService
         $folderNodes = $userFolder->getById($feed->getFolderId());
 
         if (empty($folderNodes) || !($folderNodes[0] instanceof Folder)) {
-            throw new \RuntimeException('Folder not found');
+            throw new DoesNotExistException('Folder not found');
         }
 
-        /** @var Folder $folder */
         $folder = $folderNodes[0];
         $etag = $folder->getEtag();
         $configHash = md5($feed->getConfiguration() ?? '{}');
@@ -192,8 +192,8 @@ class FeedService
         $userFolder = $this->rootFolder->getUserFolder($feed->getUserId());
 
         if (!empty($config['logoFileId'])) {
-            $nodes = $userFolder->getById($config['logoFileId']);
-            if (!empty($nodes) && $nodes[0] instanceof File) {
+            $nodes = $userFolder->getById((int) $config['logoFileId']);
+            if (!empty($nodes) && $nodes[0] instanceof File && $nodes[0]->isReadable()) {
                 return $nodes[0];
             }
         }
@@ -204,7 +204,7 @@ class FeedService
             foreach (self::COVER_FILE_NAMES as $coverName) {
                 if ($feedFolder->nodeExists($coverName)) {
                     $node = $feedFolder->get($coverName);
-                    if ($node instanceof File) {
+                    if ($node instanceof File && $node->isReadable()) {
                         return $node;
                     }
                 }
@@ -253,7 +253,7 @@ class FeedService
                     $deleted++;
                 } catch (\Throwable $e) {
                     $this->logger->error('FolderCast: autoremove failed for ' . $episode->getPath() . ': ' . $e->getMessage(), [
-                        'exception' => $e
+                        'exception' => $e,
                     ]);
                 }
             }
@@ -303,7 +303,7 @@ class FeedService
             $userFolder = $this->rootFolder->getUserFolder($feed->getUserId());
             $folderNodes = $userFolder->getById($feed->getFolderId());
             if (empty($folderNodes) || !($folderNodes[0] instanceof Folder)) {
-                throw new \RuntimeException('Folder not found');
+                throw new DoesNotExistException('Folder not found');
             }
             $folder = $folderNodes[0];
         }
@@ -400,15 +400,15 @@ class FeedService
         // Sort episodes
         $sortBy = $config['sortBy'] ?? 'date_desc';
         if ($sortBy === 'date_asc') {
-            usort($episodes, static fn($a, $b) => $a['timestamp'] <=> $b['timestamp']);
+            usort($episodes, static fn ($a, $b) => $a['timestamp'] <=> $b['timestamp']);
         } elseif ($sortBy === 'name') {
-            usort($episodes, static fn($a, $b) => strnatcasecmp(
+            usort($episodes, static fn ($a, $b) => strnatcasecmp(
                 $a['meta']['title'] ?? $a['item']->getName(),
                 $b['meta']['title'] ?? $b['item']->getName()
             ));
         } else {
             // Default date_desc
-            usort($episodes, static fn($a, $b) => $b['timestamp'] <=> $a['timestamp']);
+            usort($episodes, static fn ($a, $b) => $b['timestamp'] <=> $a['timestamp']);
         }
 
         $feedUrl = $this->urlGenerator->linkToRouteAbsolute('foldercast.feed.show', [
@@ -421,7 +421,7 @@ class FeedService
         $output .= '  <title>' . $this->xml($channelTitle) . '</title>' . "\n";
         $output .= '  <description>' . $this->xml($channelDesc) . '</description>' . "\n";
         $output .= '  <link>' . $this->xml($feedUrl) . '</link>' . "\n";
-        $output .= '  <language>' . $this->xml((string)($config['language'] ?? 'fr')) . '</language>' . "\n";
+        $output .= '  <language>' . $this->xml((string)($config['language'] ?? 'en')) . '</language>' . "\n";
         $output .= '  <lastBuildDate>' . date('r') . '</lastBuildDate>' . "\n";
         $output .= '  <atom:link href="' . $this->xml($feedUrl) . '" rel="self" type="application/rss+xml"/>' . "\n";
         $output .= '  <itunes:explicit>false</itunes:explicit>' . "\n";
@@ -441,7 +441,6 @@ class FeedService
         }
 
         foreach ($episodes as $ep) {
-            /** @var File $item */
             $item = $ep['item'];
             $meta = $ep['meta'];
             $ts = $ep['timestamp'];

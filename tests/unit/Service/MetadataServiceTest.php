@@ -32,7 +32,7 @@ class MetadataServiceTest extends TestCase
         $file->method('getSize')->willReturn(filesize($path) ?: 0);
         $file->method('getMtime')->willReturn(filemtime($path) ?: time());
         $file->method('getMimeType')->willReturn('audio/mpeg');
-        $file->method('fopen')->willReturnCallback(fn() => fopen($path, 'rb'));
+        $file->method('fopen')->willReturnCallback(fn () => fopen($path, 'rb'));
 
         $storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
         $storage->method('getLocalFile')->willReturn($path);

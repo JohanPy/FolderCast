@@ -34,3 +34,4 @@ build/
 *.map
 *.license
 stats.html
+.php-cs-fixer.cache

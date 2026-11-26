@@ -9,9 +9,12 @@ use OCP\AppFramework\Http\ICallbackResponse;
 use OCP\AppFramework\Http\IOutput;
 use OCP\AppFramework\Http\Response;
 
+/**
+ * @extends Response<Http::STATUS_*, array<string, mixed>>
+ */
 class RangeStreamResponse extends Response implements ICallbackResponse
 {
-    /** @var resource */
+    /** @var resource|closed-resource|null */
     private $stream;
     private int $start;
     private int $length;

@@ -2,22 +2,28 @@
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>foldercast</id>
-	<name>Folder Cast</name>
+	<name>FolderCast</name>
 	<summary>Turn your folders into podcast feeds.</summary>
-	<description>FolderCast is a lightweight Nextcloud application designed to generate podcast RSS feeds directly from your file directories. It parses ID3 tags, handles recursive scanning, and provides a simple way to listen to your personal audio.
+	<description>FolderCast is a lightweight Nextcloud application that generates podcast RSS feeds directly from your folders. It extracts ID3 tags, supports recursive scanning, streams audio with HTTP byte-range support (206 Partial Content), and integrates directly into Nextcloud Files.
 
 Key Features:
-    📂 Folder-to-Feed mapping (create podcasts from existing folders)
-    🏷️ Automatic metadata extraction (ID3 tags)
-    🖼️ Thumbnail support (Configurable image URL)
-    ⚡ Native Nextcloud integration (Files app actions)
-    📝 Metadata Editor (Customize Title, Description, Author)
-    </description>
-	<version>1.4.0</version>
+- Folder-to-Feed mapping directly from Nextcloud Files or the FolderCast dashboard
+- Automatic ID3 metadata and embedded cover art extraction (cached for fast responses)
+- HTTP byte-range streaming and ETag/304 caching for AntennaPod, Apple Podcasts, and Pocket Casts
+- Custom podcast artwork via logo upload, folder cover files, or remote image URL
+- Configurable title, description, author, language, episode sorting, subfolder inclusion, and token rotation
+- Optional scheduled background cleanup of old episodes via Nextcloud Cron</description>
+	<version>1.5.0</version>
 	<licence>agpl</licence>
 	<author mail="johandupond@gmail.com" homepage="https://github.com/JohanPy/NextcloudFolderCast/">JohanPy</author>
 	<namespace>FolderCast</namespace>
-	<category>workflow</category>
+	<documentation>
+		<user>https://github.com/JohanPy/NextcloudFolderCast#readme</user>
+		<admin>https://github.com/JohanPy/NextcloudFolderCast#readme</admin>
+	</documentation>
+	<category>multimedia</category>
+	<category>files</category>
+	<website>https://github.com/JohanPy/NextcloudFolderCast</website>
 	<bugs>https://github.com/JohanPy/NextcloudFolderCast/issues</bugs>
 	<dependencies>
 		<nextcloud min-version="30" max-version="32"/>
@@ -28,7 +34,7 @@ Key Features:
 	<navigations>
 		<navigation>
 			<id>foldercast</id>
-			<name>Folder Cast</name>
+			<name>FolderCast</name>
 			<route>foldercast.page.index</route>
 			<icon>app.svg</icon>
 			<type>link</type>

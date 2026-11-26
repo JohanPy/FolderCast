@@ -1,0 +1,67 @@
+name: Release to Nextcloud App Store
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    name: Build, sign and release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build production archive
+        run: make appstore
+
+      - name: Sign app package with Nextcloud occ
+        if: ${{ secrets.APP_PRIVATE_KEY != '' && secrets.APP_CERTIFICATE != '' }}
+        run: |
+          mkdir -p ~/.nextcloud/certificates build/signed
+          printf '%s\n' "${{ secrets.APP_PRIVATE_KEY }}" > ~/.nextcloud/certificates/foldercast.key
+          printf '%s\n' "${{ secrets.APP_CERTIFICATE }}" > ~/.nextcloud/certificates/foldercast.crt
+          chmod 600 ~/.nextcloud/certificates/foldercast.key
+          tar -xzf build/artifacts/appstore/foldercast-*.tar.gz -C build/signed
+          docker run --rm \
+            -v "$PWD/build/signed/foldercast:/var/www/html/apps/foldercast" \
+            -v "$HOME/.nextcloud/certificates:/certs:ro" \
+            nextcloud:30-apache \
+            php /var/www/html/occ integrity:sign-app \
+              --privateKey=/certs/foldercast.key \
+              --certificate=/certs/foldercast.crt \
+              --path=/var/www/html/apps/foldercast
+          TARBALL_NAME=$(basename build/artifacts/appstore/foldercast-*.tar.gz)
+          tar -czf "build/artifacts/appstore/$TARBALL_NAME" -C build/signed foldercast
+          openssl dgst -sha512 -sign ~/.nextcloud/certificates/foldercast.key "build/artifacts/appstore/$TARBALL_NAME" | openssl base64 -A > build/artifacts/appstore/release.sig
+          rm -rf ~/.nextcloud/certificates build/signed
+
+      - name: Create GitHub Release
+        id: gh_release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/artifacts/appstore/foldercast-*.tar.gz
+          generate_release_notes: true
+
+      - name: Publish to Nextcloud App Store
+        if: ${{ secrets.APPSTORE_TOKEN != '' && secrets.APP_PRIVATE_KEY != '' && secrets.APP_CERTIFICATE != '' }}
+        run: |
+          TARBALL_NAME=$(basename build/artifacts/appstore/foldercast-*.tar.gz)
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/${TARBALL_NAME}"
+          SIGNATURE=$(cat build/artifacts/appstore/release.sig)
+          curl --fail-with-body -X POST https://apps.nextcloud.com/api/v1/apps/releases \
+            -H "Authorization: Token ${{ secrets.APPSTORE_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"download\":\"${DOWNLOAD_URL}\",\"signature\":\"${SIGNATURE}\"}"

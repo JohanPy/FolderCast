@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  info-xml:
+    name: Validate info.xml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libxml2-utils
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Validate against Nextcloud info.xsd
+        run: |
+          curl -sSL https://apps.nextcloud.com/schema/apps/info.xsd -o /tmp/info.xsd
+          xmllint --schema /tmp/info.xsd appinfo/info.xml --noout
+
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: fileinfo, iconv, mbstring, xml
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Lint PHP
+        run: composer lint
+      - name: Run PHPUnit
+        run: composer test:unit
+      - name: Run Psalm
+        if: matrix.php == '8.3'
+        run: composer psalm
+
+  frontend:
+    name: Frontend lint & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+      - name: Lint JS/Vue
+        run: npm run lint
+      - name: Build assets
+        run: npm run build
+
+  package:
+    name: Verify App Store package
+    runs-on: ubuntu-latest
+    needs: [info-xml, php, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build App Store tarball
+        run: make appstore
+      - name: Verify tarball contents
+        run: |
+          TARBALL=$(ls build/artifacts/appstore/foldercast-*.tar.gz)
+          echo "Checking $TARBALL"
+          ! tar -tzf "$TARBALL" | grep -E '(tests/|vendor-bin/|helperapps/|AGENT_TASKS\.md|\.map$)'
+          tar -tzf "$TARBALL" | grep -q 'foldercast/appinfo/info.xml'
+          tar -tzf "$TARBALL" | grep -q 'foldercast/js/foldercast-main.mjs'
+          tar -tzf "$TARBALL" | grep -q 'foldercast/js/foldercast-files.mjs'

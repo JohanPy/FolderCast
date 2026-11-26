@@ -17,18 +17,18 @@ use OCP\AppFramework\Http\TemplateResponse;
  */
 class PageController extends Controller
 {
-	#[NoCSRFRequired]
-	#[NoAdminRequired]
-	#[OpenAPI(OpenAPI::SCOPE_IGNORE)]
-	#[FrontpageRoute(verb: 'GET', url: '/')]
-	public function index(): TemplateResponse
-	{
-		\OCP\Util::addScript(Application::APP_ID, 'foldercast-main');
-		\OCP\Util::addStyle(Application::APP_ID, 'foldercast-main');
+    #[NoCSRFRequired]
+    #[NoAdminRequired]
+    #[OpenAPI(OpenAPI::SCOPE_IGNORE)]
+    #[FrontpageRoute(verb: 'GET', url: '/')]
+    public function index(): TemplateResponse
+    {
+        \OCP\Util::addScript(Application::APP_ID, 'foldercast-main');
+        \OCP\Util::addStyle(Application::APP_ID, 'foldercast-style');
 
-		return new TemplateResponse(
-			Application::APP_ID,
-			'index',
-		);
-	}
+        return new TemplateResponse(
+            Application::APP_ID,
+            'index',
+        );
+    }
 }

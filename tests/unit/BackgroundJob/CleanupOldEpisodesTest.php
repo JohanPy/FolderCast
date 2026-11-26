@@ -9,6 +9,7 @@ use OCA\FolderCast\Db\Feed;
 use OCA\FolderCast\Db\FeedMapper;
 use OCA\FolderCast\Service\FeedService;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -58,6 +59,34 @@ class CleanupOldEpisodesTest extends TestCase
         $job = new CleanupOldEpisodes($timeFactory, $mapper, $service, $logger);
 
         // TimedJob::run is protected, invoke via Reflection
+        $reflection = new \ReflectionClass($job);
+        $runMethod = $reflection->getMethod('run');
+        $runMethod->setAccessible(true);
+        $runMethod->invoke($job, null);
+    }
+
+    public function testRunDeletesOrphanFeedsForDeletedUsers(): void
+    {
+        $timeFactory = $this->createMock(ITimeFactory::class);
+        $mapper = $this->createMock(FeedMapper::class);
+        $service = $this->createMock(FeedService::class);
+        $logger = $this->createMock(LoggerInterface::class);
+        $userManager = $this->createMock(IUserManager::class);
+
+        $orphanFeed = new Feed();
+        $orphanFeed->setId(99);
+        $orphanFeed->setUserId('deleted_user');
+        $orphanFeed->setToken('orphan_tok');
+        $orphanFeed->setConfiguration(json_encode(['autoremoveDays' => 10]));
+
+        $mapper->method('findAll')->willReturn([$orphanFeed]);
+        $userManager->method('userExists')->with('deleted_user')->willReturn(false);
+
+        $service->expects($this->once())->method('clearCache')->with('orphan_tok');
+        $mapper->expects($this->once())->method('delete')->with($orphanFeed);
+        $service->expects($this->never())->method('cleanupOldEpisodes');
+
+        $job = new CleanupOldEpisodes($timeFactory, $mapper, $service, $logger, $userManager);
         $reflection = new \ReflectionClass($job);
         $runMethod = $reflection->getMethod('run');
         $runMethod->setAccessible(true);

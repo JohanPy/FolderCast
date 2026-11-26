@@ -48,6 +48,27 @@ class FeedController extends Controller
         $this->logger = $logger;
     }
 
+    /**
+     * Build a bodyless response with identical headers for HTTP HEAD requests.
+     *
+     * @param Http::STATUS_* $status
+     * @param array<string, string> $headers
+     */
+    private function buildHeadResponse(int $status, array $headers): Response
+    {
+        $response = new Response();
+        $response->setStatus($status);
+        foreach ($headers as $name => $value) {
+            $response->addHeader($name, $value);
+        }
+        return $response;
+    }
+
+    private function isHeadRequest(): bool
+    {
+        return strtoupper($this->request->getMethod()) === 'HEAD';
+    }
+
     #[NoAdminRequired]
     #[NoCSRFRequired]
     #[PublicPage]
@@ -65,15 +86,26 @@ class FeedController extends Controller
                 return $response;
             }
 
+            $headers = [
+                'Content-Type' => 'application/rss+xml; charset=utf-8',
+                'Content-Length' => (string) strlen($xml),
+                'Content-Disposition' => 'inline; filename="feed.xml"',
+                'X-Content-Type-Options' => 'nosniff',
+                'ETag' => $etag,
+            ];
+
+            if ($this->isHeadRequest()) {
+                return $this->buildHeadResponse(Http::STATUS_OK, $headers);
+            }
+
             $stream = fopen('php://temp', 'r+');
             fwrite($stream, $xml);
             rewind($stream);
 
             $response = new StreamResponse($stream);
-            $response->addHeader('Content-Type', 'application/rss+xml; charset=utf-8');
-            $response->addHeader('Content-Disposition', 'inline; filename="feed.xml"');
-            $response->addHeader('X-Content-Type-Options', 'nosniff');
-            $response->addHeader('ETag', $etag);
+            foreach ($headers as $name => $value) {
+                $response->addHeader($name, $value);
+            }
 
             return $response;
         } catch (DoesNotExistException $e) {
@@ -98,7 +130,7 @@ class FeedController extends Controller
                 return new DataResponse([], Http::STATUS_NOT_FOUND);
             }
 
-            $size = $file->getSize();
+            $size = (int) $file->getSize();
             $mime = $file->getMimeType();
             $fileName = $file->getName();
             $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
@@ -136,40 +168,43 @@ class FeedController extends Controller
                 return $response;
             }
 
+            $headers = [
+                'Content-Type' => $mime,
+                'Accept-Ranges' => 'bytes',
+                'Content-Disposition' => $disposition,
+                'Last-Modified' => $lastModified,
+                'Pragma' => 'public',
+            ];
+            if ($etag !== null) {
+                $headers['ETag'] = $etag;
+            }
+
+            if ($parsedRange === null) {
+                $status = Http::STATUS_OK;
+                $start = 0;
+                $length = $size;
+                $headers['Content-Length'] = (string) $size;
+            } else {
+                [$start, $end] = $parsedRange;
+                $status = Http::STATUS_PARTIAL_CONTENT;
+                $length = $end - $start + 1;
+                $headers['Content-Range'] = sprintf('bytes %d-%d/%d', $start, $end, $size);
+                $headers['Content-Length'] = (string) $length;
+            }
+
+            if ($this->isHeadRequest()) {
+                return $this->buildHeadResponse($status, $headers);
+            }
+
             $stream = $file->fopen('rb');
             if ($stream === false || !is_resource($stream)) {
                 return new DataResponse([], Http::STATUS_NOT_FOUND);
             }
 
-            if ($parsedRange === null) {
-                // Full content 200
-                $response = new RangeStreamResponse($stream, 0, $size, Http::STATUS_OK);
-                $response->addHeader('Content-Type', $mime);
-                $response->addHeader('Content-Length', (string) $size);
-                $response->addHeader('Accept-Ranges', 'bytes');
-                $response->addHeader('Content-Disposition', $disposition);
-                $response->addHeader('Last-Modified', $lastModified);
-                if ($etag !== null) {
-                    $response->addHeader('ETag', $etag);
-                }
-                $response->addHeader('Pragma', 'public');
-                return $response;
+            $response = new RangeStreamResponse($stream, $start, $length, $status);
+            foreach ($headers as $name => $value) {
+                $response->addHeader($name, $value);
             }
-
-            [$start, $end] = $parsedRange;
-            $length = $end - $start + 1;
-
-            $response = new RangeStreamResponse($stream, $start, $length, Http::STATUS_PARTIAL_CONTENT);
-            $response->addHeader('Content-Type', $mime);
-            $response->addHeader('Content-Range', sprintf('bytes %d-%d/%d', $start, $end, $size));
-            $response->addHeader('Content-Length', (string) $length);
-            $response->addHeader('Accept-Ranges', 'bytes');
-            $response->addHeader('Content-Disposition', $disposition);
-            $response->addHeader('Last-Modified', $lastModified);
-            if ($etag !== null) {
-                $response->addHeader('ETag', $etag);
-            }
-            $response->addHeader('Pragma', 'public');
 
             return $response;
         } catch (DoesNotExistException $e) {
@@ -204,19 +239,29 @@ class FeedController extends Controller
                 return $response;
             }
 
+            $headers = [
+                'Content-Type' => $file->getMimeType(),
+                'Content-Length' => (string) $file->getSize(),
+                'Cache-Control' => 'public, max-age=86400',
+                'Pragma' => 'public',
+            ];
+            if ($etag !== null) {
+                $headers['ETag'] = $etag;
+            }
+
+            if ($this->isHeadRequest()) {
+                return $this->buildHeadResponse(Http::STATUS_OK, $headers);
+            }
+
             $stream = $file->fopen('rb');
             if ($stream === false || !is_resource($stream)) {
                 return new DataResponse([], Http::STATUS_NOT_FOUND);
             }
 
             $response = new StreamResponse($stream);
-            $response->addHeader('Content-Type', $file->getMimeType());
-            $response->addHeader('Content-Length', (string) $file->getSize());
-            if ($etag !== null) {
-                $response->addHeader('ETag', $etag);
+            foreach ($headers as $name => $value) {
+                $response->addHeader($name, $value);
             }
-            $response->addHeader('Cache-Control', 'public, max-age=86400');
-            $response->addHeader('Pragma', 'public');
             return $response;
         } catch (DoesNotExistException $e) {
             return new DataResponse([], Http::STATUS_NOT_FOUND);
@@ -250,16 +295,26 @@ class FeedController extends Controller
                 return $response;
             }
 
+            $headers = [
+                'Content-Type' => $cover['mime'],
+                'Content-Length' => (string) strlen($cover['data']),
+                'ETag' => $etag,
+                'Cache-Control' => 'public, max-age=86400',
+                'Pragma' => 'public',
+            ];
+
+            if ($this->isHeadRequest()) {
+                return $this->buildHeadResponse(Http::STATUS_OK, $headers);
+            }
+
             $stream = fopen('php://temp', 'r+');
             fwrite($stream, $cover['data']);
             rewind($stream);
 
             $response = new StreamResponse($stream);
-            $response->addHeader('Content-Type', $cover['mime']);
-            $response->addHeader('Content-Length', (string) strlen($cover['data']));
-            $response->addHeader('ETag', $etag);
-            $response->addHeader('Cache-Control', 'public, max-age=86400');
-            $response->addHeader('Pragma', 'public');
+            foreach ($headers as $name => $value) {
+                $response->addHeader($name, $value);
+            }
             return $response;
         } catch (DoesNotExistException $e) {
             return new DataResponse([], Http::STATUS_NOT_FOUND);

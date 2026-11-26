@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-11-26
+
+### Added
+- **HTTP `HEAD` Support**: Added `HEAD` routes and header-only responses on feed XML, audio download, logo, and cover endpoints for Apple Podcasts and podcast player validation.
+- **Dashboard Folder Picker & Token Rotation**: Pick existing Nextcloud folders directly from the dashboard (`folderPath` support in `POST /api/feeds`), rotate feed tokens (`POST /api/feeds/{id}/rotate-token`), and remove uploaded logos (`DELETE /api/feeds/{id}/logo`).
+- **Configurable RSS Feed Language**: Added `language` field to the metadata editor and API configuration whitelist (defaulting to `en`).
+- **French Localization (`l10n`)**: Added full French translation files (`l10n/fr.json` and `l10n/fr.js`).
+- **CI/CD & Quality Tooling**: Added GitHub Actions workflows for PHP 8.1–8.4, `info.xsd` validation, ESLint, PHP-CS-Fixer, Psalm, and Nextcloud App Store tarball packaging.
+
+### Changed
+- **Lightweight ESM Frontend Bundle**: Switched Vite build to Nextcloud native ESM (`.mjs`) with lazy-loaded `@nextcloud/dialogs` in the Files action (`foldercast-files.mjs` reduced to ~40 kB) and extracted unified CSS (`foldercast-style.css`).
+- **Nextcloud Vue Components**: Replaced browser-native `confirm()`/`prompt()`, `execCommand('copy')`, and custom modal divs with accessible `@nextcloud/vue` (`NcModal`, `NcButton`, `NcEmptyContent`).
+- **Database Schema & Cleanup**: Upgraded `folder_id` to `bigint` (`Version010401Date20261126000000`), added `user_id` index, removed unused `metadata_override` column, and added `BeforeUserDeletedListener` + orphan cleanup in `CleanupOldEpisodes`.
+- **Clean App Store Packaging**: Moved `bamarni/composer-bin-plugin` to `require-dev` and excluded non-runtime `getid3/helperapps` binaries and internal docs from `make appstore`.
+
 ## [1.4.0] - 2026-10-29
 
 ### Added

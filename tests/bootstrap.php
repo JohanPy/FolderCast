@@ -21,11 +21,18 @@ if (!class_exists('OC')) {
             public static $server;
         }
     ');
-    \OC::$server = new class {
-        public function get(string $class): mixed {
-            return new class {
-                public function getId(): string { return "test-request-id"; }
-                public function getUser(): mixed { return null; }
+    \OC::$server = new class () {
+        public function get(string $class): mixed
+        {
+            return new class () {
+                public function getId(): string
+                {
+                    return 'test-request-id';
+                }
+                public function getUser(): mixed
+                {
+                    return null;
+                }
             };
         }
     };
@@ -35,5 +42,5 @@ if (!class_exists('OC')) {
 // test bootstrap. This keeps standalone CI runs working in this repository.
 $nextcloudBootstrap = __DIR__ . '/../../../tests/bootstrap.php';
 if (is_file($nextcloudBootstrap)) {
-	require_once $nextcloudBootstrap;
+    require_once $nextcloudBootstrap;
 }
